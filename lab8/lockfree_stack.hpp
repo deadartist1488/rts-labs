@@ -120,7 +120,7 @@ namespace lf {
             return stack_.version.load();
         }
 
-        // ДОБАВЛЕНО (не из лекции): для подсчёта разных версий у читателя
+        // ДОБАВЛЕНО (не из лекции): номер подписки читателя, для счётчика смен номера подписки
         unsigned int subscribed_version(const unsigned int& id) {
             return subscribers_[id].load();
         }

@@ -30,7 +30,7 @@ lf::LockFreeVersionedStack<Position> stack(READERS);
 // atomic: главный поток читает счётчики для прогресса, пока писатель и читатели их меняют
 atomic<long long> versions{ 0 };     // сколько версий создал писатель
 atomic<long long> reads[READERS];    // сколько снимков прочёл каждый читатель
-atomic<long long> distinct[READERS]; // сколько разных версий увидел каждый читатель
+atomic<long long> distinct[READERS]; // сколько раз у читателя сменился номер подписки
 atomic<long long> errors[READERS];   // сколько снимков с нарушениями
 string first_error[READERS];         // первое нарушение у читателя (для отчёта)
 
@@ -90,8 +90,14 @@ void reader(unsigned int id)
 {
     unsigned int last = 0;  // номер версии предыдущего снимка этого читателя
     while (true) {
-        if (stack.is_stopped())
-            break;
+        // unsubscribe сбрасывает подписку в 0, поэтому цикл ожидания в subscribe из лекции
+        // не срабатывает; здесь ждём сами, пока last_version() не станет отличаться от last
+        while (true) {
+            if (stack.is_stopped())
+                return;
+            if (stack.last_version() != last)
+                break;
+        }
         NodePtr p;
         if (!stack.subscribe(id, p))
             break;
@@ -162,7 +168,7 @@ int main(int argc, char* argv[])
 
     cout << "Писатель создал версий: " << versions << " (last_version() = " << stack.last_version() << ")\n";
     for (int i = 0; i < READERS; i++) {
-        cout << "Читатель " << i << ": снимков " << reads[i] << ", разных версий " << distinct[i]
+        cout << "Читатель " << i << ": снимков " << reads[i] << ", смен номера подписки " << distinct[i]
              << ", ошибок " << errors[i];
         if (errors[i] > 0)
             cout << " (первая: " << first_error[i] << ")";
